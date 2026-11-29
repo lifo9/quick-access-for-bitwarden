@@ -40,6 +40,12 @@ private final class FloatingPanel: NSPanel {
     override var canBecomeMain: Bool {
         true
     }
+
+    // A non-activating panel reports the subrole of a system dialog, which Rectangle does not
+    // resize and yabai does not manage. The subrole of an ordinary panel avoids both.
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+        .dialog
+    }
 }
 
 /// Shows and hides the quick access panel and turns key presses into commands of the model.
