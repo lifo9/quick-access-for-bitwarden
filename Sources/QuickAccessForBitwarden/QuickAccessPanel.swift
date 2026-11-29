@@ -4,14 +4,17 @@ import SwiftUI
 
 /// A borderless floating panel that can be resized by its edges, down to a minimum size.
 ///
-/// It is an ordinary window of an active app, not an overlay above another app: window managers
-/// and assistive apps act on the focused window of the frontmost app, and only then can they
-/// move, resize and describe the panel like any other window.
+/// Showing it activates the app: window managers and assistive apps act on the focused window of
+/// the frontmost app, and only then can they move, resize and describe the panel like any other
+/// window. It is still a non-activating panel, because macOS can decline the activation: after
+/// the desktop app's Touch ID prompt, the system returns activation to the app that was in front
+/// before the panel opened, and only a non-activating panel takes the keyboard while its app is
+/// inactive.
 private final class FloatingPanel: NSPanel {
     init(contentSize: CGSize, minimumSize: CGSize) {
         super.init(
             contentRect: NSRect(origin: .zero, size: contentSize),
-            styleMask: [.borderless, .resizable],
+            styleMask: [.borderless, .nonactivatingPanel, .resizable],
             backing: .buffered,
             defer: false
         )
