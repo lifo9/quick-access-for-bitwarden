@@ -76,18 +76,25 @@ enum PanelPlacement {
 @MainActor
 final class QuickAccessPanelController: NSObject, NSWindowDelegate {
     private let model: QuickAccessModel
-    /// The name under which the system remembers the panel's frame. Only its size is used: every
+    /// The defaults key of the size the user gave the panel. Its position is not kept: every
     /// showing places the panel anew.
-    private static let frameAutosaveName = "QuickAccessPanel"
+    private static let panelSizeDefaultsKey = "panelSize"
 
     private let panel = FloatingPanel(
         contentSize: QuickAccessView.defaultPanelSize,
         minimumSize: QuickAccessView.minimumPanelSize
     )
     private var keyDownMonitor: Any?
+    /// The size the user gave the panel, by its edges or through a window manager. The panel is
+    /// smaller while it is on a display that this size does not fit.
+    private var chosenPanelSize: CGSize
+    /// Set while the panel is being placed, so that shrinking it to fit a display is not taken for
+    /// a size the user chose.
+    private var isPlacingPanel = false
 
     init(model: QuickAccessModel) {
         self.model = model
+        chosenPanelSize = Self.loadChosenPanelSize() ?? QuickAccessView.defaultPanelSize
         super.init()
 
         let background = NSVisualEffectView()
@@ -113,9 +120,6 @@ final class QuickAccessPanelController: NSObject, NSWindowDelegate {
 
         panel.contentView = background
         panel.delegate = self
-        // A panel that was resized comes back at that size.
-        _ = panel.setFrameUsingName(Self.frameAutosaveName)
-        panel.setFrameAutosaveName(Self.frameAutosaveName)
         model.dismissPanel = { [weak self] in
             self?.hide()
         }
@@ -146,8 +150,10 @@ final class QuickAccessPanelController: NSObject, NSWindowDelegate {
     func show() {
         // Read before the panel opens: this is the app the user summoned the panel from.
         model.prepareForShowing(frontmostAppName: NSWorkspace.shared.frontmostApplication?.localizedName)
-        // A panel that is already open stays where it is, also when the user has moved it.
-        if !panel.isVisible {
+        // A panel that is already open stays where it is, also when the user has moved it, unless
+        // its display was disconnected: a borderless window is not moved back into view by the
+        // system.
+        if !panel.isVisible || !isPanelOnAConnectedScreen {
             placeOnScreenWithPointer()
         }
         NSApp.activate()
@@ -175,6 +181,33 @@ final class QuickAccessPanelController: NSObject, NSWindowDelegate {
         hide()
     }
 
+    func windowDidResize(_ notification: Notification) {
+        guard !isPlacingPanel else {
+            return
+        }
+        chosenPanelSize = panel.frame.size
+        UserDefaults.standard.set(
+            ["width": Double(chosenPanelSize.width), "height": Double(chosenPanelSize.height)],
+            forKey: Self.panelSizeDefaultsKey
+        )
+    }
+
+    /// - Returns: The stored size, or nil when there is none or it is not one the panel can have.
+    private static func loadChosenPanelSize() -> CGSize? {
+        let storedSize = UserDefaults.standard.dictionary(forKey: panelSizeDefaultsKey) as? [String: Double]
+        guard let width = storedSize?["width"], let height = storedSize?["height"],
+            width >= QuickAccessView.minimumPanelSize.width, height >= QuickAccessView.minimumPanelSize.height
+        else {
+            return nil
+        }
+        return CGSize(width: width, height: height)
+    }
+
+    private var isPanelOnAConnectedScreen: Bool {
+        let panelCenter = NSPoint(x: panel.frame.midX, y: panel.frame.midY)
+        return NSScreen.screens.contains { $0.frame.contains(panelCenter) }
+    }
+
     /// The display with the pointer is taken as the one the user works on.
     private func placeOnScreenWithPointer() {
         let pointerLocation = NSEvent.mouseLocation
@@ -182,7 +215,11 @@ final class QuickAccessPanelController: NSObject, NSWindowDelegate {
         guard let visibleFrame = (screenWithPointer ?? NSScreen.main)?.visibleFrame else {
             return
         }
-        panel.setFrame(PanelPlacement.frame(forPanelOfSize: panel.frame.size, in: visibleFrame), display: false)
+        isPlacingPanel = true
+        defer {
+            isPlacingPanel = false
+        }
+        panel.setFrame(PanelPlacement.frame(forPanelOfSize: chosenPanelSize, in: visibleFrame), display: false)
     }
 
     /// Inside the query the right arrow moves the caret, as the left arrow does; only at its
