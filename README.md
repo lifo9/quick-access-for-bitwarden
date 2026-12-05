@@ -87,9 +87,10 @@ built it.
 Before anything is typed, the list suggests items named after the app in front, then the items
 used most often, then favorites.
 
-Drag the panel by any empty part of it to move it, and by its edges to resize it; it comes back
-where and how it was left. It is an ordinary window, so window managers can place it too. It
-follows the light or dark appearance of the Mac.
+The panel opens in the upper third of the display that has the pointer. Drag it by any empty part
+of it to move it, and by its edges to resize it; it comes back at the size it was given, made
+smaller on a display that it does not fit. It is an ordinary window, so window managers can place
+it too. It follows the light or dark appearance of the Mac.
 
 The panel is in English, Slovak or Czech: in the language the Bitwarden desktop app is set to,
 or the Mac's first language when Bitwarden follows the system.
