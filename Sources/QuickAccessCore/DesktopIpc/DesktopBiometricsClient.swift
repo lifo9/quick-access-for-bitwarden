@@ -41,18 +41,30 @@ public enum BiometricUnlockOutcome: Sendable, Equatable {
 /// The desktop app owns the Touch ID prompt and its own settings decide whether it unlocks; this
 /// client only receives the resulting user key.
 public struct DesktopBiometricsClient: Sendable {
-    private static let statusTimeout = Duration.seconds(5)
-    /// Long enough for a person to notice the Touch ID prompt and respond to it.
-    private static let unlockTimeout = Duration.seconds(60)
-
     private let transport: any DesktopTransport
+    private let statusTimeLimit: Duration
+    private let touchIdTimeLimit: Duration
 
-    public init(transport: any DesktopTransport) {
+    /// - Parameters:
+    ///   - statusTimeLimit: For connecting, the handshake and the status request, which need no
+    ///     person. A desktop app that cannot answer, for example with its window closed, fails
+    ///     after this time.
+    ///   - touchIdTimeLimit: For the unlock request, long enough for a person to notice the
+    ///     Touch ID prompt and respond to it.
+    public init(
+        transport: any DesktopTransport,
+        statusTimeLimit: Duration = .seconds(5),
+        touchIdTimeLimit: Duration = .seconds(60)
+    ) {
         self.transport = transport
+        self.statusTimeLimit = statusTimeLimit
+        self.touchIdTimeLimit = touchIdTimeLimit
     }
 
     public func requestStatus(userId: String) async throws -> BiometricsStatus {
-        try await withTimeLimit(Self.statusTimeout) {
+        // A conversation is not reused.
+        defer { transport.close() }
+        return try await withTimeLimit(statusTimeLimit) {
             var conversation = try await openConversation(userId: userId)
             return try await conversation.requestStatus()
         }
@@ -60,24 +72,29 @@ public struct DesktopBiometricsClient: Sendable {
 
     /// Shows the desktop app's Touch ID prompt, if biometric unlock is available for the account.
     public func requestUnlock(userId: String) async throws -> BiometricUnlockOutcome {
-        try await withTimeLimit(Self.unlockTimeout) {
+        defer { transport.close() }
+        let (openedConversation, status) = try await withTimeLimit(statusTimeLimit) {
             var conversation = try await openConversation(userId: userId)
             // Asked first because the unlock request answers only with a key or without one; the
             // status says why there is none.
             let status = try await conversation.requestStatus()
-            guard status == .available else {
-                return .unavailable(status)
-            }
-            let response: UnlockBiometricsResponse = try await conversation.request(type: "UnlockBiometrics")
-            guard let encodedUserKey = response.userKey else {
-                return .denied
-            }
-            return .unlocked(try SymmetricCryptoKey(base64Encoded: encodedUserKey))
+            return (conversation, status)
         }
+        guard status == .available else {
+            return .unavailable(status)
+        }
+        var conversation = openedConversation
+        let response: UnlockBiometricsResponse = try await withTimeLimit(touchIdTimeLimit) {
+            try await conversation.request(type: "UnlockBiometrics")
+        }
+        guard let encodedUserKey = response.userKey else {
+            return .denied
+        }
+        return .unlocked(try SymmetricCryptoKey(base64Encoded: encodedUserKey))
     }
 
     /// Closing the transport ends the stream of received messages, which is what makes a waiting
-    /// conversation give up. The transport is closed either way: a conversation is not reused.
+    /// conversation give up.
     private func withTimeLimit<Outcome>(
         _ timeLimit: Duration,
         _ converse: () async throws -> Outcome
@@ -87,10 +104,7 @@ public struct DesktopBiometricsClient: Sendable {
             try await Task.sleep(for: timeLimit)
             transport.close()
         }
-        defer {
-            watchdog.cancel()
-            transport.close()
-        }
+        defer { watchdog.cancel() }
         return try await converse()
     }
 

@@ -11,8 +11,13 @@ private final class FakeDesktopApp: DesktopTransport, @unchecked Sendable {
         var biometricsStatusName = "Available"
         /// `nil` plays a cancelled Touch ID prompt.
         var userKeyToHandOver: SymmetricCryptoKey? = Fixtures.userKey
-        /// What the SDK answers when no handler for the request is registered.
+        /// The name of an `RpcError` variant to answer with, such as `NoHandlerFound`.
         var answersWithError: String?
+        /// Makes the error a variant that carries this message, which serde writes as an object.
+        var errorMessage: String?
+        var ignoresHandshake = false
+        var unlockAnswerDelay = Duration.zero
+        var ignoresUnlockRequest = false
         var answersWithAnotherRequestId = false
         var invalidatesSessionInsteadOfReplying = false
         var closesConnectionInsteadOfReplying = false
@@ -74,6 +79,8 @@ private final class FakeDesktopApp: DesktopTransport, @unchecked Sendable {
         let frame = try NoiseFrame(decoding: Data((message["payload"] as! [Int]).map { UInt8($0) }))
 
         switch frame {
+        case .handshakeStart where behavior.ignoresHandshake:
+            break
         case .handshakeStart(let startMessage):
             let (finishMessage, responderCipher) = try NoiseNnResponder.respond(to: startMessage)
             lock.withLock { transportCipher = responderCipher }
@@ -105,10 +112,14 @@ private final class FakeDesktopApp: DesktopTransport, @unchecked Sendable {
             emitForwarded(.cryptoInvalidated, topic: nil)
             return
         }
+        let isUnlockRequest = receivedRequest.requestType == "UnlockBiometrics"
+        guard !(isUnlockRequest && behavior.ignoresUnlockRequest) else {
+            return
+        }
 
         let result: Any =
             if let errorName = behavior.answersWithError {
-                ["Err": errorName]
+                ["Err": behavior.errorMessage.map { [errorName: $0] as Any } ?? errorName]
             } else {
                 switch receivedRequest.requestType {
                 case "GetBiometricsStatus":
@@ -132,9 +143,26 @@ private final class FakeDesktopApp: DesktopTransport, @unchecked Sendable {
             "request_type": receivedRequest.requestType,
         ]
 
+        let responseJson = try JSONSerialization.data(withJSONObject: response)
+        guard isUnlockRequest, behavior.unlockAnswerDelay > .zero else {
+            try emitAnswer(responseJson, topic: receivedRequest.responseTopic)
+            return
+        }
+        // Like a person who takes a while to touch the sensor.
+        Task {
+            try? await Task.sleep(for: behavior.unlockAnswerDelay)
+            do {
+                try emitAnswer(responseJson, topic: receivedRequest.responseTopic)
+            } catch {
+                XCTFail("the fake desktop app could not answer: \(error)")
+            }
+        }
+    }
+
+    private func emitAnswer(_ responseJson: Data, topic: String) throws {
         // An answer to someone else's request comes first; it also uses up a nonce.
         try emitEncrypted(Data("{}".utf8), topic: "RpcResponseMessage:\(UUID().uuidString.lowercased())")
-        try emitEncrypted(try JSONSerialization.data(withJSONObject: response), topic: receivedRequest.responseTopic)
+        try emitEncrypted(responseJson, topic: topic)
     }
 
     private func emitEncrypted(_ plaintext: Data, topic: String) throws {
@@ -160,8 +188,16 @@ private final class FakeDesktopApp: DesktopTransport, @unchecked Sendable {
 final class DesktopBiometricsClientTests: XCTestCase {
     static let userId = "11111111-2222-3333-4444-555555555555"
 
-    private func makeClient(_ desktopApp: FakeDesktopApp) -> DesktopBiometricsClient {
-        DesktopBiometricsClient(transport: desktopApp)
+    private func makeClient(
+        _ desktopApp: FakeDesktopApp,
+        statusTimeLimit: Duration = .seconds(5),
+        touchIdTimeLimit: Duration = .seconds(60)
+    ) -> DesktopBiometricsClient {
+        DesktopBiometricsClient(
+            transport: desktopApp,
+            statusTimeLimit: statusTimeLimit,
+            touchIdTimeLimit: touchIdTimeLimit
+        )
     }
 
     private func assertThrows(
@@ -242,6 +278,53 @@ final class DesktopBiometricsClientTests: XCTestCase {
         let desktopApp = FakeDesktopApp(behavior: .init(answersWithError: "NoHandlerFound"))
 
         await assertThrows(.requestFailed(errorName: "NoHandlerFound")) {
+            try await makeClient(desktopApp).requestStatus(userId: Self.userId)
+        }
+    }
+
+    func test_requestUnlock__givesTheHandshakeOnlyTheStatusTimeLimit() async throws {
+        let desktopApp = FakeDesktopApp(behavior: .init(ignoresHandshake: true))
+        let client = makeClient(desktopApp, statusTimeLimit: .milliseconds(200), touchIdTimeLimit: .seconds(60))
+        let startInstant = ContinuousClock.now
+
+        await assertThrows(.noReply) { try await client.requestUnlock(userId: Self.userId) }
+
+        XCTAssertLessThan(ContinuousClock.now - startInstant, .seconds(10))
+        XCTAssertTrue(desktopApp.isClosed)
+    }
+
+    func test_requestUnlock__waitsForTouchIdLongerThanTheStatusTimeLimit() async throws {
+        let desktopApp = FakeDesktopApp(behavior: .init(unlockAnswerDelay: .milliseconds(600)))
+        let client = makeClient(desktopApp, statusTimeLimit: .milliseconds(200), touchIdTimeLimit: .seconds(60))
+
+        let outcome = try await client.requestUnlock(userId: Self.userId)
+
+        XCTAssertEqual(outcome, .unlocked(Fixtures.userKey))
+    }
+
+    func test_requestUnlock__throwsNoReplyWhenTouchIdIsNotAnsweredInTime() async throws {
+        let desktopApp = FakeDesktopApp(behavior: .init(ignoresUnlockRequest: true))
+        let client = makeClient(desktopApp, statusTimeLimit: .seconds(5), touchIdTimeLimit: .milliseconds(200))
+
+        await assertThrows(.noReply) { try await client.requestUnlock(userId: Self.userId) }
+
+        XCTAssertEqual(desktopApp.receivedRequests.map(\.requestType), ["GetBiometricsStatus", "UnlockBiometrics"])
+        XCTAssertTrue(desktopApp.isClosed)
+    }
+
+    func test_requestStatus__throwsNoReplyWhenTheHandshakeIsNotAnswered() async throws {
+        let desktopApp = FakeDesktopApp(behavior: .init(ignoresHandshake: true))
+        let client = makeClient(desktopApp, statusTimeLimit: .milliseconds(200))
+
+        await assertThrows(.noReply) { try await client.requestStatus(userId: Self.userId) }
+        XCTAssertTrue(desktopApp.isClosed)
+    }
+
+    func test_requestStatus__throwsTheNameOfAnErrorThatCarriesAMessage() async throws {
+        let desktopApp = FakeDesktopApp(
+            behavior: .init(answersWithError: "RequestDeserialization", errorMessage: "invalid user id"))
+
+        await assertThrows(.requestFailed(errorName: "RequestDeserialization")) {
             try await makeClient(desktopApp).requestStatus(userId: Self.userId)
         }
     }
