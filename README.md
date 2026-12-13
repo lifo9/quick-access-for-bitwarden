@@ -41,7 +41,7 @@ The only network requests fetch website icons, as described under Security notes
 - macOS 15 or later (the deployment target; developed and tested on macOS 27).
 - Xcode with Swift 6 or later to build (developed with Xcode 27.2).
 - The Bitwarden desktop app, running and logged in, with **Unlock with Touch ID** switched on
-  in its settings. Developed against version 2026.11.1.
+  in its settings. Unlocking needs version 2026.9.0 or later; developed against 2026.11.1.
 - An account with Bitwarden's classic encryption (see Limitations).
 
 ## Install
@@ -115,7 +115,8 @@ that shortcut off under System Settings → Keyboard → Keyboard Shortcuts.
 ## Security notes
 
 - The vault key and decrypted values live only in this process's memory and are dropped on lock
-  and on quit. Nothing secret is written to disk; the preferences hold item ids with use counts.
+  and on quit. Nothing secret is written to disk; the preferences hold item ids with use counts
+  and the size of the panel.
 - Copied secrets carry the marker that tells clipboard managers not to record them, and are
   removed after the desktop app's clear-clipboard delay if they are still on the clipboard.
 - Website icons are the only network traffic. Like the Bitwarden apps, the app asks the icon

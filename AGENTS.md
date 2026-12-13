@@ -40,7 +40,7 @@ exercises the packaging with an ad hoc signature.
 - `Tests/TestSupport`: test vectors and the state file builder, shared by both test targets.
 - `scripts/`: building the app bundle and the disk image, and the release that signs and
   notarizes them. `make-app-icon.swift` draws `Bundle/AppIcon.icns` (`just icon`). `Gemfile` pins fastlane, which the release uses only to fetch the certificate.
-  `noise-vectors/` writes the IPC test vectors with the Rust libraries of the Bitwarden SDK
+  `noise-vectors/` prints the IPC test vectors, made with the Rust libraries of the Bitwarden SDK
   (see [docs/desktop-integration.md](docs/desktop-integration.md)).
 
 ## Rules

@@ -107,8 +107,8 @@ Upstream sources, as of desktop 2026.11.1 and sdk-internal `42c83915`, the commi
   `crates/bitwarden-shared-unlock/src/wasm/biometrics.rs`
 - the Touch ID prompt: `apps/desktop/src/key-management/biometrics/os-biometrics-mac.service.ts`
 
-`scripts/noise-vectors` writes the test vectors in `Tests/QuickAccessCoreTests/NoiseVectors.swift`
-with snow, ciborium and serde_json in the versions that sdk-internal pins. When upstream changes
+`scripts/noise-vectors` prints the test vectors that `Tests/QuickAccessCoreTests/NoiseVectors.swift`
+holds, made with snow, ciborium and serde_json in the versions that sdk-internal pins. When upstream changes
 the suite or a frame, update its versions and types and run it again:
 `nix shell nixpkgs#cargo nixpkgs#rustc -c cargo run --manifest-path scripts/noise-vectors/Cargo.toml`.
 

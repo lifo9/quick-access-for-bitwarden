@@ -2,8 +2,8 @@ import Foundation
 
 /// Test vectors for the desktop app's IPC, written by snow 0.10.0, ciborium 0.2.2 and serde_json:
 /// the libraries and versions that the Bitwarden SDK in the desktop app 2026.11.1 uses. The
-/// handshake ran with the fixed ephemeral keys below; the SDK's own serde types encoded the frames
-/// and messages. These come from that independent implementation, never from this package's output.
+/// handshake ran with the fixed ephemeral keys below; copies of the SDK's serde types encoded the
+/// frames and messages. These come from that independent implementation, never from this package's output.
 enum NoiseVectors {
     /// The client's ephemeral P-256 private key.
     static let initiatorEphemeralPrivateKey = Data(
