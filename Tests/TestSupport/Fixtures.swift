@@ -1,6 +1,5 @@
 import Foundation
 import QuickAccessCore
-import Security
 
 /// Test vectors produced by OpenSSL, so the tests compare this package's cryptography against an
 /// independent implementation. The RSA key pair exists only for these tests.
@@ -29,25 +28,6 @@ public enum Fixtures {
         hFVBAoGBAK1/Ibn1rjcy1uR20dre+rCwyuNytLfQiQn7FsOCaYq88UiZBX6sege3buqf/XWzsba/
         9ukAyh78BWg1VXkPO0yxpnlE+suiUBnbJFJJq4ae/xaJ5QyCsCFsSSMAxUUQ1hEELTONz0T5iiWE
         bPAKndt8EmPt7wO67zfmZ+FpB/71
-        """)
-
-    public static let subjectPublicKeyInfo = decodeBase64(
-        """
-        MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA17YqwYJmEc9SYD0Qd2VB0wqb/msjcbnf
-        CnxJs3NClk62oSOHBRunFqF31UOY2mlPfq+UY9S+AeIpzzsoSPtp6rqL/oRIURGkJ3/GrXfXwBOC
-        GA6cnlaZFYefGHeDKOIh/eZKwaNnTHkZmUNJaAUqb7NI1GkeOHN1A34NoYeq3ytxqt4c8kPIABit
-        fNCyA08/hYvH+iScBsZEtraS0S94uoE+muZqc6qpAjrbpxtHnvATbUjM57nbuK06mi3h4oUNZ7IA
-        9wMmvjpXWEqsM7Nha+ZrHofopBuTQxAV16N4c2Mm5Pqj4ZCy/QbSsekTH5+xHJClYoT9c1zq+1aw
-        VKH+ewIDAQAB
-        """)
-
-    public static let pkcs1PublicKey = decodeBase64(
-        """
-        MIIBCgKCAQEA17YqwYJmEc9SYD0Qd2VB0wqb/msjcbnfCnxJs3NClk62oSOHBRunFqF31UOY2mlP
-        fq+UY9S+AeIpzzsoSPtp6rqL/oRIURGkJ3/GrXfXwBOCGA6cnlaZFYefGHeDKOIh/eZKwaNnTHkZ
-        mUNJaAUqb7NI1GkeOHN1A34NoYeq3ytxqt4c8kPIABitfNCyA08/hYvH+iScBsZEtraS0S94uoE+
-        muZqc6qpAjrbpxtHnvATbUjM57nbuK06mi3h4oUNZ7IA9wMmvjpXWEqsM7Nha+ZrHofopBuTQxAV
-        16N4c2Mm5Pqj4ZCy/QbSsekTH5+xHJClYoT9c1zq+1awVKH+ewIDAQAB
         """)
 
     /// The organization key below, wrapped with RSA-OAEP-SHA1 for the key pair above.
@@ -83,24 +63,5 @@ public enum Fixtures {
     public static func encrypt(_ plaintext: Data, with key: SymmetricCryptoKey) -> String {
         let initializationVector = try! RandomBytes.generate(count: SymmetricCipher.initializationVectorByteCount)
         return try! SymmetricCipher.encrypt(plaintext, with: key, initializationVector: initializationVector).serialized
-    }
-
-    /// RSA-OAEP-SHA1 encryption for a SubjectPublicKeyInfo public key, the desktop app's side of
-    /// the IPC handshake.
-    public static func rsaEncrypt(_ plaintext: Data, subjectPublicKeyInfo: Data) throws -> Data {
-        // The Security framework imports the bare PKCS#1 key. For a 2048 bit RSA key that is
-        // everything after the 24 byte SubjectPublicKeyInfo header.
-        let subjectPublicKeyInfoHeaderByteCount = 24
-        let pkcs1PublicKey = subjectPublicKeyInfo.dropFirst(subjectPublicKeyInfoHeaderByteCount)
-        let attributes: [CFString: Any] = [
-            kSecAttrKeyType: kSecAttrKeyTypeRSA,
-            kSecAttrKeyClass: kSecAttrKeyClassPublic,
-        ]
-        guard let publicKey = SecKeyCreateWithData(Data(pkcs1PublicKey) as CFData, attributes as CFDictionary, nil),
-            let ciphertext = SecKeyCreateEncryptedData(publicKey, .rsaEncryptionOAEPSHA1, plaintext as CFData, nil)
-        else {
-            throw CryptoError.rsaOperationFailed("test encryption failed")
-        }
-        return ciphertext as Data
     }
 }

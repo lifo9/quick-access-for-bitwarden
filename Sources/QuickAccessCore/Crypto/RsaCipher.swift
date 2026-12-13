@@ -7,11 +7,8 @@ public struct RsaPrivateKey: @unchecked Sendable {
     let securityKey: SecKey
 }
 
-/// RSA-OAEP as Bitwarden uses it: to wrap organization keys for a member's key pair, and to wrap
-/// the desktop IPC session secret for a connecting client.
+/// RSA-OAEP as Bitwarden uses it: to wrap organization keys for a member's key pair.
 public enum RsaCipher {
-    private static let keySizeInBits = 2048
-
     /// Imports the PKCS#8 private key that Bitwarden stores (encrypted) for the account.
     public static func makePrivateKey(pkcs8DerEncoded: Data) throws -> RsaPrivateKey {
         // The Security framework imports RSA keys in PKCS#1 form only, which PKCS#8 wraps as
@@ -69,41 +66,6 @@ public enum RsaCipher {
             throw CryptoError.rsaOperationFailed(describe(unmanagedError))
         }
         return plaintext as Data
-    }
-
-    /// Generates an in-memory key pair and returns the public half as SubjectPublicKeyInfo DER,
-    /// the form the Bitwarden desktop app expects in the IPC handshake.
-    public static func generateKeyPair() throws -> (privateKey: RsaPrivateKey, subjectPublicKeyInfo: Data) {
-        let attributes: [CFString: Any] = [
-            kSecAttrKeyType: kSecAttrKeyTypeRSA,
-            kSecAttrKeySizeInBits: keySizeInBits,
-        ]
-        var unmanagedError: Unmanaged<CFError>?
-        guard let securityKey = SecKeyCreateRandomKey(attributes as CFDictionary, &unmanagedError) else {
-            throw CryptoError.rsaOperationFailed(describe(unmanagedError))
-        }
-        guard let publicKey = SecKeyCopyPublicKey(securityKey),
-            let pkcs1PublicKey = SecKeyCopyExternalRepresentation(publicKey, &unmanagedError)
-        else {
-            throw CryptoError.rsaOperationFailed(describe(unmanagedError))
-        }
-        return (
-            RsaPrivateKey(securityKey: securityKey),
-            encodeSubjectPublicKeyInfo(pkcs1PublicKey: pkcs1PublicKey as Data)
-        )
-    }
-
-    static func encodeSubjectPublicKeyInfo(pkcs1PublicKey: Data) -> Data {
-        let algorithm = DerEncoding.encodeElement(
-            tag: .sequence,
-            content: DerEncoding.encodeElement(
-                tag: .objectIdentifier,
-                content: DerEncoding.rsaEncryptionObjectIdentifier
-            ) + DerEncoding.encodeElement(tag: .null, content: Data())
-        )
-        // A BIT STRING starts with the number of unused bits in its last byte, here none.
-        let publicKeyBits = DerEncoding.encodeElement(tag: .bitString, content: Data([0x00]) + pkcs1PublicKey)
-        return DerEncoding.encodeElement(tag: .sequence, content: algorithm + publicKeyBits)
     }
 
     private static func describe(_ unmanagedError: Unmanaged<CFError>?) -> String {

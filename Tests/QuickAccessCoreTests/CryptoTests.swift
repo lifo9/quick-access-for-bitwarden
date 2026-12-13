@@ -92,19 +92,4 @@ final class CryptoTests: XCTestCase {
             XCTAssertEqual(error as? CryptoError, .malformedPrivateKey)
         }
     }
-
-    func test_encodeSubjectPublicKeyInfo__matchesOpenSslEncoding() throws {
-        let encoded = RsaCipher.encodeSubjectPublicKeyInfo(pkcs1PublicKey: Fixtures.pkcs1PublicKey)
-
-        XCTAssertEqual(encoded, Fixtures.subjectPublicKeyInfo)
-    }
-
-    func test_generateKeyPair__privateKeyDecryptsWhatThePublicKeyEncrypted() throws {
-        let (privateKey, subjectPublicKeyInfo) = try RsaCipher.generateKeyPair()
-        let secret = Data("session secret".utf8)
-
-        let ciphertext = try Fixtures.rsaEncrypt(secret, subjectPublicKeyInfo: subjectPublicKeyInfo)
-
-        XCTAssertEqual(try RsaCipher.decrypt(.rsa2048OaepSha1(ciphertext: ciphertext), with: privateKey), secret)
-    }
 }
