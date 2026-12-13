@@ -1,0 +1,15 @@
+[package]
+name = "noise-vectors"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# The same crate versions and snow features as bitwarden-ipc in sdk-internal 42c8391, which the
+# Bitwarden desktop app 2026.11.1 ships.
+[dependencies]
+snow = { version = "=0.10.0", default-features = false, features = ["default-resolver", "default-resolver-crypto", "risky-raw-split", "use-p256"] }
+ciborium = "=0.2.2"
+serde = { version = "1", features = ["derive"] }
+serde_bytes = "0.11"
+serde_json = "1"
+hex = "0.4"

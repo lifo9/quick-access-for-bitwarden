@@ -10,4 +10,7 @@ public enum CryptoError: Error, Equatable {
     case malformedPrivateKey
     case rsaOperationFailed(String)
     case randomGenerationFailed(status: Int32)
+    case malformedNoiseMessage
+    /// A Noise transport message whose nonce is not higher than every nonce received before.
+    case replayedNoiseMessage
 }

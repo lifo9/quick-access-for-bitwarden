@@ -5,3 +5,4 @@ build/
 *.xcodeproj
 .DS_Store
 vendor/bundle/
+scripts/noise-vectors/target/
