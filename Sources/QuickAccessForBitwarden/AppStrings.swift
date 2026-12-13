@@ -70,7 +70,6 @@ struct AppStrings: Sendable {
     let masterPasswordNeededFirst: String
     let touchIdSwitchedOffInBitwarden: String
     let touchIdNotAvailable: String
-    let cannotUnlockWithTouchId: @Sendable (_ status: String) -> String
     let desktopAppNotInstalled: String
     let noAccountLoggedIn: String
     let unsupportedAccountEncryption: String
@@ -141,7 +140,6 @@ struct AppStrings: Sendable {
         case .masterPasswordNeededFirst: masterPasswordNeededFirst
         case .touchIdSwitchedOffInBitwarden: touchIdSwitchedOffInBitwarden
         case .touchIdNotAvailable: touchIdNotAvailable
-        case .cannotUnlockWithTouchId(let statusName): cannotUnlockWithTouchId(statusName)
         case .desktopAppNotInstalled: desktopAppNotInstalled
         case .noAccountLoggedIn: noAccountLoggedIn
         case .unsupportedAccountEncryption: unsupportedAccountEncryption
@@ -183,7 +181,6 @@ struct AppStrings: Sendable {
             "Bitwarden needs your master password once after it starts. Unlock Bitwarden, then try again.",
         touchIdSwitchedOffInBitwarden: "Unlock with Touch ID is switched off in Bitwarden's settings.",
         touchIdNotAvailable: "Touch ID is not available right now.",
-        cannotUnlockWithTouchId: { "Bitwarden cannot unlock with Touch ID right now (\($0))." },
         desktopAppNotInstalled: "The Bitwarden desktop app is not installed.",
         noAccountLoggedIn: "No account is logged in to the Bitwarden desktop app.",
         unsupportedAccountEncryption: "This account uses a newer encryption format that is not supported yet.",
@@ -273,7 +270,6 @@ struct AppStrings: Sendable {
             "Bitwarden po spustení potrebuje raz vaše hlavné heslo. Odomknite Bitwarden a skúste to znova.",
         touchIdSwitchedOffInBitwarden: "Odomykanie pomocou Touch ID je v nastaveniach Bitwardenu vypnuté.",
         touchIdNotAvailable: "Touch ID momentálne nie je k dispozícii.",
-        cannotUnlockWithTouchId: { "Bitwarden momentálne nemôže odomknúť pomocou Touch ID (\($0))." },
         desktopAppNotInstalled: "Aplikácia Bitwarden pre počítač nie je nainštalovaná.",
         noAccountLoggedIn: "V aplikácii Bitwarden nie je prihlásený žiadny účet.",
         unsupportedAccountEncryption: "Tento účet používa novší formát šifrovania, ktorý zatiaľ nie je podporovaný.",
@@ -363,7 +359,6 @@ struct AppStrings: Sendable {
             "Bitwarden po spuštění potřebuje jednou vaše hlavní heslo. Odemkněte Bitwarden a zkuste to znovu.",
         touchIdSwitchedOffInBitwarden: "Odemykání pomocí Touch ID je v nastavení Bitwardenu vypnuté.",
         touchIdNotAvailable: "Touch ID momentálně není k dispozici.",
-        cannotUnlockWithTouchId: { "Bitwarden momentálně nemůže odemknout pomocí Touch ID (\($0))." },
         desktopAppNotInstalled: "Aplikace Bitwarden pro počítač není nainstalována.",
         noAccountLoggedIn: "V aplikaci Bitwarden není přihlášen žádný účet.",
         unsupportedAccountEncryption: "Tento účet používá novější formát šifrování, který zatím není podporován.",

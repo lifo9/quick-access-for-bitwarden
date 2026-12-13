@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Versions up to 0.2.0 kept a client id here for the desktop app's former IPC protocol.
+        UserDefaults.standard.removeObject(forKey: "desktopIpcAppId")
         let panelController = QuickAccessPanelController(model: model)
         self.panelController = panelController
 

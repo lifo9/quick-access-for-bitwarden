@@ -8,8 +8,6 @@ enum UnlockFailure: Equatable {
     case masterPasswordNeededFirst
     case touchIdSwitchedOffInBitwarden
     case touchIdNotAvailable
-    /// The desktop app's status, by its name, which is what a report of the problem needs.
-    case cannotUnlockWithTouchId(statusName: String)
     case desktopAppNotInstalled
     case noAccountLoggedIn
     case unsupportedAccountEncryption
@@ -26,8 +24,7 @@ enum UnlockFailure: Equatable {
         case .hardwareUnavailable:
             self = .touchIdNotAvailable
         case .available:
-            // Not a reason to stay locked; reported as it is should it ever arrive here.
-            self = .cannotUnlockWithTouchId(statusName: status.rawValue)
+            preconditionFailure("DesktopBiometricsClient never refuses an unlock with the status available")
         }
     }
 
