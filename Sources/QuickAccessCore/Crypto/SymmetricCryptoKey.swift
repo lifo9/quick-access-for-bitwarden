@@ -1,8 +1,7 @@
 import Foundation
 
 /// A Bitwarden AES-256-CBC + HMAC-SHA256 key: 32 bytes for encryption followed by 32 bytes for
-/// authentication. The user key, organization keys, item keys and the desktop IPC session secret
-/// all have this form.
+/// authentication. The user key, organization keys and item keys all have this form.
 public struct SymmetricCryptoKey: Sendable, Equatable {
     public static let encodedByteCount = 64
     private static let halfByteCount = 32

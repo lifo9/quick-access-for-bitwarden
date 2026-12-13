@@ -14,9 +14,10 @@ an independent project, not affiliated with, endorsed by or sponsored by Bitward
 
 ## How it works
 
-- **Unlock.** The app asks the running Bitwarden desktop app to unlock, over the local IPC the
-  Bitwarden browser extension uses. The desktop app shows its own Touch ID prompt and hands over
-  the vault key. The app never sees the master password and stores no key anywhere.
+- **Unlock.** The app asks the running Bitwarden desktop app to unlock, over the local IPC that
+  the Bitwarden browser extension and command line tool use. The desktop app shows its own Touch
+  ID prompt and hands over the vault key. The app never sees the master password and stores no key
+  anywhere.
 - **Vault.** Items come from the desktop app's local state file, which holds the account that is
   active in the desktop app, and are decrypted in memory with Apple's CommonCrypto, CryptoKit and
   Security frameworks. Secret values stay encrypted until the moment they are copied.
@@ -40,7 +41,7 @@ The only network requests fetch website icons, as described under Security notes
 - macOS 15 or later (the deployment target; developed and tested on macOS 27).
 - Xcode with Swift 6 or later to build (developed with Xcode 27.2).
 - The Bitwarden desktop app, running and logged in, with **Unlock with Touch ID** switched on
-  in its settings. Developed against version 2026.10.4.
+  in its settings. Unlocking needs version 2026.9.0 or later; developed against 2026.11.1.
 - An account with Bitwarden's classic encryption (see Limitations).
 
 ## Install
@@ -115,7 +116,7 @@ that shortcut off under System Settings → Keyboard → Keyboard Shortcuts.
 
 - The vault key and decrypted values live only in this process's memory and are dropped on lock
   and on quit. Nothing secret is written to disk; the preferences hold item ids with use counts
-  and a random client id.
+  and the size of the panel.
 - Copied secrets carry the marker that tells clipboard managers not to record them, and are
   removed after the desktop app's clear-clipboard delay if they are still on the clipboard.
 - Website icons are the only network traffic. Like the Bitwarden apps, the app asks the icon

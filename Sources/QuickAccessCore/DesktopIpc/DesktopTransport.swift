@@ -11,9 +11,9 @@ public protocol DesktopTransport: Sendable {
     func close()
 }
 
-/// Reaches the desktop app the way its browser extension does: through the `desktop_proxy`
-/// executable inside the app bundle, which relays native messaging frames on its standard input
-/// and output to the desktop app's local socket.
+/// Reaches the desktop app the way its browser extension and command line tool do: through the
+/// `desktop_proxy` executable inside the app bundle, which relays native messaging frames on its
+/// standard input and output to the desktop app's local socket.
 public final class DesktopProxyTransport: DesktopTransport, @unchecked Sendable {
     // `Process` and `FileHandle` lack the Sendable annotation. After `init` this class only calls
     // `terminate`, `close` and `write`, each of which is safe from any thread.
@@ -44,6 +44,9 @@ public final class DesktopProxyTransport: DesktopTransport, @unchecked Sendable 
         }
 
         process.executableURL = proxyExecutable
+        // Makes the proxy announce this process to the desktop app as a command line client rather
+        // than a browser, so the desktop app does not count it among the browsers it broadcasts to.
+        process.arguments = ["--client=cli"]
         process.standardInput = proxyInput
         process.standardOutput = proxyOutput
         process.standardError = FileHandle.nullDevice

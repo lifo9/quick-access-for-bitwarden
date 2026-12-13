@@ -8,13 +8,10 @@ enum UnlockFailure: Equatable {
     case masterPasswordNeededFirst
     case touchIdSwitchedOffInBitwarden
     case touchIdNotAvailable
-    /// The desktop app's status, by its number, which is what a report of the problem needs.
-    case cannotUnlockWithTouchId(statusCode: Int)
     case desktopAppNotInstalled
     case noAccountLoggedIn
     case unsupportedAccountEncryption
     case desktopAppDidNotAnswer
-    case desktopAppUsesAnotherAccount
     case keyOfAnotherAccount
     case other(description: String)
 
@@ -22,13 +19,12 @@ enum UnlockFailure: Equatable {
         switch status {
         case .unlockNeeded:
             self = .masterPasswordNeededFirst
-        case .notEnabledLocally, .notEnabledInConnectedDesktopApp:
+        case .notEnabled:
             self = .touchIdSwitchedOffInBitwarden
         case .hardwareUnavailable:
             self = .touchIdNotAvailable
-        case .available, .autoSetupNeeded, .manualSetupNeeded, .platformUnsupported, .desktopDisconnected,
-            .nativeMessagingPermissionMissing:
-            self = .cannotUnlockWithTouchId(statusCode: status.rawValue)
+        case .available:
+            preconditionFailure("DesktopBiometricsClient never refuses an unlock with the status available")
         }
     }
 
@@ -42,8 +38,6 @@ enum UnlockFailure: Equatable {
             self = .unsupportedAccountEncryption
         case DesktopIpcError.noReply:
             self = .desktopAppDidNotAnswer
-        case DesktopIpcError.accountNotLoggedIntoDesktopApp:
-            self = .desktopAppUsesAnotherAccount
         case VaultError.userKeyDoesNotMatchAccount:
             self = .keyOfAnotherAccount
         default:

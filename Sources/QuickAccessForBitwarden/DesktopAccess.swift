@@ -69,20 +69,6 @@ struct InstalledDesktopApp: DesktopAccess {
     }
 
     private func makeBiometricsClient() throws -> DesktopBiometricsClient {
-        DesktopBiometricsClient(
-            transport: try DesktopProxyTransport(proxyExecutable: locateProxyExecutable()),
-            appId: Self.ipcAppId
-        )
-    }
-
-    /// The desktop app tells its IPC clients apart by an id each client picks for itself.
-    private static var ipcAppId: String {
-        let defaultsKey = "desktopIpcAppId"
-        if let storedAppId = UserDefaults.standard.string(forKey: defaultsKey) {
-            return storedAppId
-        }
-        let newAppId = UUID().uuidString.lowercased()
-        UserDefaults.standard.set(newAppId, forKey: defaultsKey)
-        return newAppId
+        DesktopBiometricsClient(transport: try DesktopProxyTransport(proxyExecutable: locateProxyExecutable()))
     }
 }
